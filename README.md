@@ -8,11 +8,12 @@ A tiny, dependency-free and accessible tooltip for JavaScript and TypeScript.
 
 ## Why use it?
 
-- **Tiny:** about 2.2 kB gzip.
+- **Tiny:** about 2.5 kB gzip.
 - **Zero dependencies:** no framework or runtime package is required.
 - **Easy to use:** add two attributes to any HTML element.
 - **Flexible:** supports eight positions and automatically avoids viewport overflow.
 - **Accessible:** works with hover and keyboard focus, includes ARIA attributes and closes with <kbd>Escape</kbd>.
+- **Animated:** zoom-in entrance animation with reduced-motion support (contributed by [@mgiannopoulos24](https://github.com/mgiannopoulos24) in [#2](https://github.com/sohrabi/tooltip/pull/2)).
 - **Safe by default:** content is rendered as text unless trusted HTML is explicitly enabled.
 - **Ready for any setup:** use it through npm, ESM, CommonJS or a plain `<script>` tag.
 
@@ -46,7 +47,7 @@ Load the browser bundle from a CDN near the end of `<body>`:
 ```html
 <button data-tooltip="Saves your changes">Save</button>
 
-<script src="https://cdn.jsdelivr.net/npm/@sohrabi/tooltip@2.0.0/dist/tooltip.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@sohrabi/tooltip@2.1.0/dist/tooltip.min.js"></script>
 <script>
   const tooltip = initTooltip();
 </script>
