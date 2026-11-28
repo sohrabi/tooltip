@@ -22,4 +22,8 @@ jobs:
           cache: npm
           node-version: ${{ matrix.node-version }}
       - run: npm ci
+      - name: Dependency audit (diagnostic)
+        run: |
+          npm audit --json || true
+          npm audit --omit=dev --json || true
       - run: npm run check
