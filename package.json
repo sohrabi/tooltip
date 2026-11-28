@@ -1,6 +1,6 @@
 {
   "name": "@sohrabi/tooltip",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "description": "A tiny, dependency-free and accessible tooltip for JavaScript and TypeScript.",
   "keywords": [
     "tooltip",
@@ -58,8 +58,8 @@
   },
   "devDependencies": {
     "esbuild": "0.28.2",
-    "happy-dom": "20.11.6",
+    "happy-dom": "21.0.4",
     "typescript": "7.0.2",
-    "vitest": "4.1.11"
+    "vitest": "4.1.12"
   }
 }

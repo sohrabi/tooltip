@@ -22,4 +22,6 @@ jobs:
           cache: npm
           node-version: ${{ matrix.node-version }}
       - run: npm ci
+      - run: npm audit --audit-level=moderate
+      - run: npm audit --omit=dev
       - run: npm run check
