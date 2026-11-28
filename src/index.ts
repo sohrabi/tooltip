@@ -300,9 +300,8 @@ export const initTooltip = (options: TooltipOptions = {}): TooltipInstance => {
       return;
     }
 
-    const tooltipRect = tooltip.getBoundingClientRect();
-    const tooltipWidth = tooltipRect.width || tooltip.offsetWidth;
-    const tooltipHeight = tooltipRect.height || tooltip.offsetHeight;
+    const tooltipWidth = tooltip.offsetWidth;
+    const tooltipHeight = tooltip.offsetHeight;
     const positions = getTooltipPositions(activeTarget);
     let selectedPosition = positions[0] ?? 'bottom';
     let selectedCoordinates = getCoordinates(
@@ -380,36 +379,30 @@ export const initTooltip = (options: TooltipOptions = {}): TooltipInstance => {
       return;
     }
 
-    const wasHidden = targetChanged || tooltip.style.display !== 'block' || tooltip.style.opacity !== '1';
+    if (!targetChanged) {
+      updatePosition();
+      return;
+    }
+
     if (zoomFrame !== null) {
       window.cancelAnimationFrame(zoomFrame);
       zoomFrame = null;
     }
 
-    // Measure at full size: transform scale(0) would report a 0x0 rect.
     tooltip.style.transition = 'none';
-    tooltip.style.transform = 'none';
+    tooltip.style.transform = 'scale(0)';
     tooltip.style.opacity = '0';
     tooltip.style.display = 'block';
     tooltip.style.visibility = 'hidden';
     updatePosition();
-
-    if (!wasHidden) {
-      tooltip.style.transition = zoomTransition;
-      tooltip.style.opacity = '1';
-      tooltip.style.transform = 'scale(1)';
-      return;
-    }
+    if (!activeTarget) return;
 
     if (prefersReducedMotion()) {
-      tooltip.style.transition = zoomTransition;
       tooltip.style.opacity = '1';
       tooltip.style.transform = 'scale(1)';
       return;
     }
 
-    // Start from a point (Tooltipster "grow") and zoom to full size.
-    tooltip.style.transform = 'scale(0)';
     void tooltip.offsetWidth;
     tooltip.style.transition = zoomTransition;
     zoomFrame = window.requestAnimationFrame(() => {
