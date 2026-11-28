@@ -47,7 +47,7 @@ Load the browser bundle from a CDN near the end of `<body>`:
 ```html
 <button data-tooltip="Saves your changes">Save</button>
 
-<script src="https://cdn.jsdelivr.net/npm/@sohrabi/tooltip@2.1.0/dist/tooltip.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@sohrabi/tooltip@2.1.1/dist/tooltip.min.js"></script>
 <script>
   const tooltip = initTooltip();
 </script>
