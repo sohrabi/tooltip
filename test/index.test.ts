@@ -13,7 +13,8 @@ const getTooltip = (): HTMLElement => {
   const tooltip = document.querySelector('.sohrabi-tooltip');
   if (!(tooltip instanceof HTMLElement)) throw new Error('Tooltip element was not created.');
 
-  vi.spyOn(tooltip, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 80, 30));
+  vi.spyOn(tooltip, 'offsetWidth', 'get').mockReturnValue(80);
+  vi.spyOn(tooltip, 'offsetHeight', 'get').mockReturnValue(30);
   return tooltip;
 };
 
@@ -167,5 +168,52 @@ describe('initTooltip', () => {
 
     expect(document.querySelector('.sohrabi-tooltip')).toBeNull();
     expect(target.hasAttribute('aria-describedby')).toBe(false);
+  });
+});
+
+describe('zoom animation', () => {
+  it('keeps the pending animation on repeated hover and refresh', () => {
+    const target = createTarget();
+    const instance = initTooltip();
+    try {
+      const tooltip = getTooltip();
+      const request = vi.spyOn(window, 'requestAnimationFrame');
+      hover(target);
+      hover(target);
+      instance.refresh();
+      expect(request).toHaveBeenCalledTimes(1);
+      expect(tooltip.style.left).toBe('80px');
+      expect(tooltip.style.transform).toBe('scale(0)');
+    } finally {
+      instance.destroy();
+    }
+  });
+
+  it('cancels pending zoom when hidden', () => {
+    const target = createTarget();
+    const instance = initTooltip();
+    try {
+      const cancel = vi.spyOn(window, 'cancelAnimationFrame');
+      hover(target);
+      instance.hide();
+      expect(cancel).toHaveBeenCalled();
+      expect(getTooltip().style.opacity).toBe('0');
+    } finally {
+      instance.destroy();
+    }
+  });
+
+  it('does not schedule zoom for an offscreen target', () => {
+    const target = createTarget();
+    vi.spyOn(target, 'getBoundingClientRect').mockReturnValue(new DOMRect(-200, -200, 40, 20));
+    const instance = initTooltip();
+    try {
+      const request = vi.spyOn(window, 'requestAnimationFrame');
+      hover(target);
+      expect(request).not.toHaveBeenCalled();
+      expect(getTooltip().style.display).toBe('none');
+    } finally {
+      instance.destroy();
+    }
   });
 });
