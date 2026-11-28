@@ -22,15 +22,6 @@ jobs:
           cache: npm
           node-version: ${{ matrix.node-version }}
       - run: npm ci
-      - name: Resolve patched dependencies (temporary)
-        run: |
-          npm install --save-dev --save-exact 'happy-dom@>21.0.3' vitest@4.1.12
-          npm update vite source-map-js
-          npm audit --json || true
-          npm audit --omit=dev --json || true
-          echo 'RESOLVED_PACKAGE_BEGIN'
-          cat package.json
-          echo 'RESOLVED_LOCK_BEGIN'
-          cat package-lock.json
-          echo 'RESOLVED_LOCK_END'
+      - run: npm audit --audit-level=moderate
+      - run: npm audit --omit=dev
       - run: npm run check
