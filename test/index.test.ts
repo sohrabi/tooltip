@@ -13,12 +13,35 @@ const getTooltip = (): HTMLElement => {
   const tooltip = document.querySelector('.sohrabi-tooltip');
   if (!(tooltip instanceof HTMLElement)) throw new Error('Tooltip element was not created.');
 
-  vi.spyOn(tooltip, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 80, 30));
+  vi.spyOn(tooltip, 'offsetWidth', 'get').mockReturnValue(80);
+  vi.spyOn(tooltip, 'offsetHeight', 'get').mockReturnValue(30);
   return tooltip;
 };
 
 const hover = (target: HTMLElement): void => {
   target.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+};
+
+interface AnimationFrameRequest {
+  callback: FrameRequestCallback;
+  id: number;
+}
+
+const mockAnimationFrames = (): {
+  cancel: ReturnType<typeof vi.spyOn>;
+  requests: AnimationFrameRequest[];
+} => {
+  const requests: AnimationFrameRequest[] = [];
+  let nextId = 1;
+
+  vi.spyOn(window, 'requestAnimationFrame').mockImplementation(callback => {
+    const id = nextId++;
+    requests.push({ callback, id });
+    return id;
+  });
+  const cancel = vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {});
+
+  return { cancel, requests };
 };
 
 afterEach(() => {
@@ -167,5 +190,217 @@ describe('initTooltip', () => {
 
     expect(document.querySelector('.sohrabi-tooltip')).toBeNull();
     expect(target.hasAttribute('aria-describedby')).toBe(false);
+  });
+});
+
+describe('zoom animation', () => {
+  it('finishes the zoom on the next animation frame', () => {
+    const target = createTarget();
+    const instance = initTooltip();
+    try {
+      const tooltip = getTooltip();
+      const { requests } = mockAnimationFrames();
+
+      hover(target);
+
+      expect(requests).toHaveLength(1);
+      expect(tooltip.style.transition).toContain('transform');
+      expect(tooltip.style.opacity).toBe('0');
+      expect(tooltip.style.transform).toBe('scale(0)');
+
+      requests[0]!.callback(0);
+
+      expect(tooltip.style.opacity).toBe('1');
+      expect(tooltip.style.transform).toBe('scale(1)');
+    } finally {
+      instance.destroy();
+    }
+  });
+
+  it('updates content and position without restarting the zoom on repeated activation', () => {
+    const target = createTarget('Before');
+    const instance = initTooltip();
+    try {
+      const tooltip = getTooltip();
+      const { requests } = mockAnimationFrames();
+
+      hover(target);
+      const firstRequest = requests[0]!;
+
+      target.dataset.tooltip = 'After';
+      vi.mocked(target.getBoundingClientRect).mockReturnValue(new DOMRect(140, 100, 40, 20));
+      hover(target);
+      target.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+
+      expect(tooltip.textContent).toBe('After');
+      expect(requests).toHaveLength(1);
+      expect(requests[0]).toBe(firstRequest);
+      expect(tooltip.style.transform).toBe('scale(0)');
+      expect(tooltip.style.left).toBe('120px');
+
+      firstRequest.callback(0);
+
+      expect(tooltip.style.transform).toBe('scale(1)');
+    } finally {
+      instance.destroy();
+    }
+  });
+
+  it('cancels a pending zoom frame when hidden', () => {
+    const target = createTarget();
+    const instance = initTooltip();
+    try {
+      const tooltip = getTooltip();
+      const { cancel, requests } = mockAnimationFrames();
+
+      hover(target);
+      const pending = requests[0]!;
+      instance.hide();
+
+      expect(cancel).toHaveBeenCalledWith(pending.id);
+      expect(tooltip.style.display).toBe('none');
+      expect(tooltip.style.opacity).toBe('0');
+      expect(tooltip.style.transform).toBe('scale(0)');
+    } finally {
+      instance.destroy();
+    }
+  });
+
+  it('cancels a pending zoom frame when destroyed', () => {
+    const target = createTarget();
+    const instance = initTooltip();
+    try {
+      getTooltip();
+      const { cancel, requests } = mockAnimationFrames();
+
+      hover(target);
+      const pending = requests[0]!;
+      instance.destroy();
+
+      expect(cancel).toHaveBeenCalledWith(pending.id);
+      expect(document.querySelector('.sohrabi-tooltip')).toBeNull();
+    } finally {
+      instance.destroy();
+    }
+  });
+
+  it('cancels the old zoom and starts a new one when the target changes', () => {
+    const first = createTarget('First');
+    const second = createTarget('Second');
+    const instance = initTooltip();
+    try {
+      const tooltip = getTooltip();
+      const { cancel, requests } = mockAnimationFrames();
+
+      hover(first);
+      const firstRequest = requests[0]!;
+      hover(second);
+
+      expect(cancel).toHaveBeenCalledWith(firstRequest.id);
+      expect(requests).toHaveLength(2);
+      expect(tooltip.textContent).toBe('Second');
+      expect(first.hasAttribute('aria-describedby')).toBe(false);
+      expect(second.getAttribute('aria-describedby')).toContain(tooltip.id);
+
+      requests[1]!.callback(0);
+      expect(tooltip.style.transform).toBe('scale(1)');
+    } finally {
+      instance.destroy();
+    }
+  });
+
+  it('uses unscaled layout dimensions during scroll and refresh while animating', () => {
+    const target = createTarget();
+    const instance = initTooltip();
+    try {
+      const tooltip = getTooltip();
+      const tooltipRect = vi
+        .spyOn(tooltip, 'getBoundingClientRect')
+        .mockReturnValue(new DOMRect(0, 0, 16, 6));
+      const { requests } = mockAnimationFrames();
+
+      hover(target);
+
+      expect(tooltipRect).not.toHaveBeenCalled();
+      expect(tooltip.style.left).toBe('80px');
+      expect(tooltip.style.top).toBe('126px');
+
+      vi.mocked(target.getBoundingClientRect).mockReturnValue(new DOMRect(120, 100, 40, 20));
+      window.dispatchEvent(new Event('scroll'));
+
+      expect(requests).toHaveLength(2);
+      requests[1]!.callback(0);
+
+      expect(tooltip.style.left).toBe('100px');
+      expect(tooltip.style.top).toBe('126px');
+
+      instance.refresh();
+
+      expect(tooltip.style.left).toBe('100px');
+      expect(tooltip.style.top).toBe('126px');
+      expect(requests).toHaveLength(2);
+      expect(tooltip.style.transform).toBe('scale(0)');
+    } finally {
+      instance.destroy();
+    }
+  });
+
+  it('shows immediately with no transition when reduced motion is preferred', () => {
+    vi.spyOn(window, 'matchMedia').mockImplementation(query => ({
+      matches: query === '(prefers-reduced-motion: reduce)',
+      media: query
+    }) as unknown as MediaQueryList);
+
+    const target = createTarget();
+    const instance = initTooltip();
+    try {
+      const tooltip = getTooltip();
+      const { requests } = mockAnimationFrames();
+
+      hover(target);
+
+      expect(requests).toHaveLength(0);
+      expect(tooltip.style.transition).toBe('none');
+      expect(tooltip.style.opacity).toBe('1');
+      expect(tooltip.style.transform).toBe('scale(1)');
+      expect(tooltip.style.visibility).toBe('visible');
+    } finally {
+      instance.destroy();
+    }
+  });
+
+  it('does not schedule a zoom frame for an offscreen target', () => {
+    const target = createTarget();
+    vi.mocked(target.getBoundingClientRect).mockReturnValue(new DOMRect(-200, -200, 40, 20));
+    const instance = initTooltip();
+    try {
+      const tooltip = getTooltip();
+      const { requests } = mockAnimationFrames();
+
+      hover(target);
+
+      expect(requests).toHaveLength(0);
+      expect(tooltip.style.display).toBe('none');
+      expect(target.hasAttribute('aria-describedby')).toBe(false);
+    } finally {
+      instance.destroy();
+    }
+  });
+
+  it('does not schedule a zoom frame for a disconnected target', () => {
+    const target = createTarget();
+    Object.defineProperty(target, 'isConnected', { configurable: true, get: () => false });
+    const instance = initTooltip();
+    try {
+      const tooltip = getTooltip();
+      const { requests } = mockAnimationFrames();
+
+      hover(target);
+
+      expect(requests).toHaveLength(0);
+      expect(tooltip.style.display).toBe('none');
+    } finally {
+      instance.destroy();
+    }
   });
 });
