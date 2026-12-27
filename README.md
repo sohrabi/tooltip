@@ -47,7 +47,7 @@ Load the browser bundle from a CDN near the end of `<body>`:
 ```html
 <button data-tooltip="Saves your changes">Save</button>
 
-<script src="https://cdn.jsdelivr.net/npm/@sohrabi/tooltip@2.1.1/dist/tooltip.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@sohrabi/tooltip@2.1.2/dist/tooltip.min.js"></script>
 <script>
   const tooltip = initTooltip();
 </script>
@@ -180,7 +180,7 @@ import {
 
 ## Browser support
 
-The browser bundle targets modern browsers with ES2021 and standard DOM APIs. It supports current versions of Chrome, Edge, Firefox and Safari.
+The browser bundle targets modern browsers with ES2021 and standard DOM APIs. It supports current versions of Chrome, Edge, Firefox and Safari. (Bye IE)
 
 ## Development
 

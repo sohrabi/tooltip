@@ -201,10 +201,12 @@ const keepWithinViewport = (
 };
 
 const isTargetVisible = (targetRect: DOMRect): boolean => {
-  return targetRect.bottom >= 0
-    && targetRect.right >= 0
-    && targetRect.top <= window.innerHeight
-    && targetRect.left <= window.innerWidth;
+  return targetRect.width > 0
+    && targetRect.height > 0
+    && targetRect.bottom > 0
+    && targetRect.right > 0
+    && targetRect.top < window.innerHeight
+    && targetRect.left < window.innerWidth;
 };
 
 const isMobileDevice = (): boolean => {
@@ -224,17 +226,15 @@ const createTooltipElement = (options: ResolvedTooltipOptions): HTMLSpanElement 
     boxSizing: 'border-box',
     color: options.color,
     display: 'none',
-    left: '0',
     maxWidth: options.maxWidth,
-    opacity: '0',
     padding: '5px 8px',
     pointerEvents: 'none',
     position: 'fixed',
     textAlign: 'center',
-    top: '0',
     transform: 'scale(0)',
     transition: zoomTransition,
     visibility: 'hidden',
+    overflowWrap: 'anywhere',
     whiteSpace: 'normal',
     zIndex: String(options.zIndex)
   });
@@ -257,13 +257,16 @@ export const initTooltip = (options: TooltipOptions = {}): TooltipInstance => {
   let animationFrame: number | null = null;
   let zoomFrame: number | null = null;
   let destroyed = false;
-  let previousAriaDescribedBy: string | null = null;
 
   const disconnectTooltipFromTarget = (): void => {
     if (!activeTarget) return;
 
-    if (previousAriaDescribedBy === null) activeTarget.removeAttribute('aria-describedby');
-    else activeTarget.setAttribute('aria-describedby', previousAriaDescribedBy);
+    const describedBy = (activeTarget.getAttribute('aria-describedby') ?? '')
+      .split(/\s+/)
+      .filter(id => id && id !== tooltip.id);
+
+    if (describedBy.length === 0) activeTarget.removeAttribute('aria-describedby');
+    else activeTarget.setAttribute('aria-describedby', describedBy.join(' '));
   };
 
   const hide = (): void => {
@@ -280,7 +283,6 @@ export const initTooltip = (options: TooltipOptions = {}): TooltipInstance => {
     disconnectTooltipFromTarget();
     activationTypes.clear();
     activeTarget = null;
-    previousAriaDescribedBy = null;
     tooltip.style.display = 'none';
     tooltip.style.visibility = 'hidden';
     tooltip.style.opacity = '0';
@@ -367,9 +369,9 @@ export const initTooltip = (options: TooltipOptions = {}): TooltipInstance => {
       disconnectTooltipFromTarget();
       activationTypes.clear();
       activeTarget = target;
-      previousAriaDescribedBy = target.getAttribute('aria-describedby');
-      const describedBy = previousAriaDescribedBy
-        ? `${previousAriaDescribedBy} ${tooltip.id}`
+      const existingDescription = target.getAttribute('aria-describedby');
+      const describedBy = existingDescription
+        ? `${existingDescription} ${tooltip.id}`
         : tooltip.id;
       target.setAttribute('aria-describedby', describedBy);
     }
