@@ -86,6 +86,17 @@ describe('initTooltip', () => {
     instance.destroy();
   });
 
+  it('wraps long unbroken content within the tooltip', () => {
+    const target = createTarget('a'.repeat(500));
+    const instance = initTooltip();
+    const tooltip = getTooltip();
+
+    hover(target);
+
+    expect(tooltip.style.overflowWrap).toBe('anywhere');
+    instance.destroy();
+  });
+
   it('renders HTML only when it is explicitly enabled', () => {
     const target = createTarget('<strong>Trusted content</strong>');
     const instance = initTooltip({ allowHTML: true });
@@ -150,6 +161,20 @@ describe('initTooltip', () => {
     instance.hide();
 
     expect(target.getAttribute('aria-describedby')).toBe('existing-description');
+    instance.destroy();
+  });
+
+  it('preserves aria-describedby values added while the tooltip is visible', () => {
+    const target = createTarget();
+    target.setAttribute('aria-describedby', 'existing-description');
+    const instance = initTooltip();
+    const tooltip = getTooltip();
+
+    hover(target);
+    target.setAttribute('aria-describedby', `existing-description dynamic-description ${tooltip.id}`);
+    instance.hide();
+
+    expect(target.getAttribute('aria-describedby')).toBe('existing-description dynamic-description');
     instance.destroy();
   });
 
@@ -372,6 +397,24 @@ describe('zoom animation', () => {
   it('does not schedule a zoom frame for an offscreen target', () => {
     const target = createTarget();
     vi.mocked(target.getBoundingClientRect).mockReturnValue(new DOMRect(-200, -200, 40, 20));
+    const instance = initTooltip();
+    try {
+      const tooltip = getTooltip();
+      const { requests } = mockAnimationFrames();
+
+      hover(target);
+
+      expect(requests).toHaveLength(0);
+      expect(tooltip.style.display).toBe('none');
+      expect(target.hasAttribute('aria-describedby')).toBe(false);
+    } finally {
+      instance.destroy();
+    }
+  });
+
+  it('does not show a tooltip for a zero-area target', () => {
+    const target = createTarget();
+    vi.spyOn(target, 'getBoundingClientRect').mockReturnValue(new DOMRect(100, 100, 0, 0));
     const instance = initTooltip();
     try {
       const tooltip = getTooltip();
